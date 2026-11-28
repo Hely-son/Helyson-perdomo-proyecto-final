@@ -85,72 +85,146 @@ Detalle y justificación en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## 6. Instalación y ejecución
 
+El [Makefile](Makefile) de la raíz es la vía principal para ejecutar y probar el proyecto. Los comandos de esta sección parten de la raíz del repositorio. El Makefile invoca Docker Compose y npm: no los sustituye ni instala herramientas.
+
+```bash
+make help    # targets disponibles y sus precondiciones
+```
+
 ### Requisitos
 
 - Docker con Docker Compose. Probado con Docker 29.7.2 y Compose v5.5.1.
-- Solo para desarrollo en el host: Node 26.
+- GNU Make.
+- Solo para desarrollo en el host y pruebas: Node 26 activo (con nvm, `nvm use 26` en cada terminal). Los targets que usan npm lo comprueban y fallan con otra versión; `make help`, `make setup` y los targets de Docker no requieren Node.
+- Solo para los E2E: Chromium de Playwright, que se instala una vez (ver [Pruebas](#pruebas)).
 
 ### Configuración
 
 ```bash
-cp .env.example .env
+make setup
 ```
 
-Rellenar en `.env` las variables obligatorias que indica [.env.example](.env.example): `POSTGRES_USER`, `POSTGRES_PASSWORD`, `APP_DB_USER`, `APP_DB_PASSWORD`, `JWT_SECRET` (al menos 32 bytes) y las del operador del seed: `SEED_OPERATOR_EMAIL`, `SEED_OPERATOR_PASSWORD` y `SEED_OPERATOR_NAME`. Para desarrollo en el host, también `DATABASE_URL` con el usuario y la contraseña de aplicación. Las dos contraseñas deben ser exclusivamente alfanuméricas y distintas entre sí. El archivo `.env` nunca se commitea.
+Crea `.env` a partir de [.env.example](.env.example) solo si no existe; nunca sobrescribe uno existente. Después hay que completar las variables a mano:
+
+| Variable | Se necesita en | Valor |
+|---|---|---|
+| `POSTGRES_USER` | Entrega y desarrollo | Superusuario de PostgreSQL |
+| `POSTGRES_PASSWORD` | Entrega y desarrollo | Solo letras y dígitos (A-Z, a-z, 0-9) |
+| `APP_DB_USER` | Entrega y desarrollo | Usuario de aplicación: solo minúsculas y dígitos (a-z, 0-9), distinto de `POSTGRES_USER` |
+| `APP_DB_PASSWORD` | Entrega y desarrollo | Solo letras y dígitos, distinta de `POSTGRES_PASSWORD` |
+| `JWT_SECRET` | Entrega y backend en desarrollo | Al menos 32 bytes UTF-8 |
+| `SEED_OPERATOR_EMAIL` | Entrega y seed en desarrollo | Email del operador inicial |
+| `SEED_OPERATOR_PASSWORD` | Entrega y seed en desarrollo | Sin política de complejidad; se recomienda una contraseña robusta |
+| `SEED_OPERATOR_NAME` | Entrega y seed en desarrollo | Nombre no vacío |
+| `DATABASE_URL` | Desarrollo y pruebas en el host | Sustituir `APP_DB_USER` y `APP_DB_PASSWORD` de la URL de ejemplo por sus valores. En la entrega la construye Compose |
+
+Que los dos usuarios y las dos contraseñas sean distintos no se valida automáticamente. Las demás variables de `.env.example` son opcionales. Si el operador (mismo email) ya existe, el seed no cambia su contraseña aunque se modifique `SEED_OPERATOR_PASSWORD`. El archivo `.env` nunca se commitea ni se comparte.
 
 ### Entrega
 
 ```bash
-docker compose -f docker-compose.delivery.yml up -d --build --wait
+make up        # construye las imágenes, levanta los servicios y espera a que estén listos
+make status    # estado de los servicios
 ```
 
-La aplicación queda en http://127.0.0.1:8080, accesible solo desde la misma máquina. El servicio `migrate` aplica las migraciones y el servicio `seed` (`node dist/seed/index.js`) carga el operador y los datos de ejemplo. El seed es idempotente: repetirlo no duplica ni modifica datos existentes. Si detecta un conflicto de datos termina con código distinto de 0 y el backend no arranca. En desarrollo se ejecuta con `cd backend && npm run db:seed` (Node 26; carga `../.env`).
+La aplicación queda en http://127.0.0.1:8080, accesible solo desde la misma máquina. Se levantan:
+
+- `db`: PostgreSQL 16.
+- `migrate`: aplica las migraciones y termina.
+- `seed` (`node dist/seed/index.js`): carga el operador y los datos de ejemplo, y termina. Es idempotente: repetirlo no duplica ni modifica datos existentes. Si detecta un conflicto de datos termina con código distinto de 0 y el backend no arranca.
+- `backend`: la API.
+- `nginx`: sirve el frontend.
+
+En `make status`, `migrate` y `seed` aparecen finalizados con código 0.
+
+```bash
+make logs      # logs de los servicios
+make down      # detiene la entrega y conserva los volúmenes y los datos
+```
+
+`make up`, `make down`, `make status` y `make logs` exigen que `POSTGRES_USER`, `POSTGRES_PASSWORD`, `APP_DB_USER`, `APP_DB_PASSWORD`, `JWT_SECRET` y las tres `SEED_OPERATOR_*` estén definidas y no vacías. No es una validación del Makefile: Compose interpola todo `docker-compose.delivery.yml` antes de ejecutar cualquier subcomando.
 
 En la entrega, la sesión del operador dura 8 horas y la del chat 30 minutos (valores por defecto). `JWT_EXPIRES_IN` y `CHAT_SESSION_TTL_MINUTES` no se transmiten al backend de entrega, así que cambiarlas en `.env` no altera esos valores; solo tienen efecto en desarrollo (backend en el host).
 
+**Reinicio desde cero (destructivo).** El siguiente comando elimina los volúmenes de la entrega y **todos sus datos**. No forma parte del uso habitual y no tiene target en el Makefile:
+
 ```bash
-docker compose -f docker-compose.delivery.yml ps -a     # estado de los servicios
-docker compose -f docker-compose.delivery.yml logs      # logs
-docker compose -f docker-compose.delivery.yml down      # detener (conserva los datos)
-docker compose -f docker-compose.delivery.yml down -v   # reiniciar desde cero: elimina los volúmenes y los datos
+docker compose -f docker-compose.delivery.yml down -v
 ```
 
 Si la inicialización de la base falla (por ejemplo, por una contraseña no alfanumérica), corregir `.env` y ejecutar `down -v` antes de volver a levantar: el script de inicialización solo se ejecuta con el volumen vacío.
 
-Si una migración falla, `migrate` termina con error y el backend no arranca. En la entrega no hay datos que preservar: corregir la migración y ejecutar `down -v` (borra los datos) antes de volver a levantar. Esto vale solo para la entrega; en desarrollo `down -v` borraría también `medsupply` (ver "Migración fallida en desarrollo").
+Si una migración falla, `migrate` termina con error y el backend no arranca. Si se trata de una instalación nueva o aceptas perder todos los datos persistidos, puedes corregir la migración y ejecutar `down -v` antes de volver a levantar. Esta operación elimina los volúmenes y todos sus datos. Si necesitas conservar información, no ejecutes este comando: revisa primero el estado de la base de datos y la migración fallida. Esto vale solo para la entrega; en desarrollo `down -v` borraría también `medsupply` (ver "Migración fallida en desarrollo").
 
 ### Desarrollo
 
-Compose levanta solo PostgreSQL en `127.0.0.1:5432`; backend y frontend corren en el host, cada uno en su propia terminal desde la raíz del repositorio.
+Compose levanta solo PostgreSQL en `127.0.0.1:5432`; backend y frontend corren en el host. La primera vez, en este orden:
 
 ```bash
-docker compose up -d                      # PostgreSQL
-cd backend && npm ci && npm run db:generate   # genera el cliente de Prisma: precondición de build, typecheck, npm test, test:db y del test:e2e del frontend (tras npm ci y tras cambiar el esquema)
-cd backend && npm run db:migrate:deploy   # aplica las migraciones a la base medsupply (DATABASE_URL del .env)
-cd backend && npm test                    # pruebas del backend (no requieren PostgreSQL)
-cd backend && npm run test:db             # integración: recrea y migra medsupply_test al iniciar (db:migrate:test ya no es obligatorio)
-cd frontend && npm test                   # pruebas unitarias (Jest ESM; el aviso experimental de Node es esperado)
-cd frontend && node_modules/.bin/playwright install chromium   # una vez; requiere red y ~600 MB libres
-cd frontend && npm run test:e2e           # E2E: levanta backend (3100) y Vite (5174) y abre Chromium
-cd backend && npm run dev                 # API en http://localhost:3000
-cd frontend && npm ci && npm run dev      # http://localhost:5173, proxy /api → backend
+nvm use 26
+make setup         # y completar .env, incluida DATABASE_URL
+make install       # npm ci en backend y frontend (reemplaza node_modules)
+make dev-db        # levanta PostgreSQL y espera a que esté listo
+make db-generate   # genera el cliente de Prisma
+make db-migrate    # aplica las migraciones a la base de DATABASE_URL (medsupply)
 ```
 
-`test:db` se ejecuta con `node --experimental-vm-modules` (el aviso experimental de Node es esperado): el cliente generado de Prisma usa `import()` dinámico, que Jest solo admite con esa opción (TK-02.4).
+El cliente de Prisma es precondición del build, el typecheck y `npm test` del backend, de `test:db` y de los E2E; hay que volver a generarlo tras `npm ci` y tras cambiar el esquema.
 
-**Orden de las pruebas.** Ejecutar en serie `cd backend && npm run test:db` y después `cd frontend && npm run test:e2e`; nunca a la vez, porque comparten `medsupply_test`. `test:e2e` no recrea ni migra la base: usa la que dejó `test:db`. Requisitos de `test:e2e`: PostgreSQL de desarrollo arriba, puertos 3100 y 5174 libres (no reutiliza servidores existentes; ver la limitación conocida más abajo) y `DATABASE_URL` en el entorno o en el `.env` de la raíz (`playwright.config.ts` la necesita siempre, también con `playwright test --list`). El backend de E2E se compila con `npm run build` y arranca con `node dist/server.js`; no toca la entrega (8080).
+El Makefile no ejecuta el seed en desarrollo. Para cargar el operador y los datos de ejemplo (Node 26; usa `DATABASE_URL` y las `SEED_OPERATOR_*` del `.env`):
+
+```bash
+cd backend && npm run db:seed
+```
+
+Después, abrir dos terminales en la raíz:
+
+```bash
+# Terminal 1: API en http://localhost:3000
+nvm use 26
+make dev-backend
+```
+
+```bash
+# Terminal 2: frontend en http://localhost:5173, con proxy de /api al backend
+nvm use 26
+make dev-frontend
+```
+
+`make down` solo afecta a la entrega. La base de desarrollo se consulta y detiene con Compose:
+
+```bash
+docker compose ps        # estado
+docker compose down      # detener (conserva los datos)
+```
+
+`docker compose down -v` es destructivo: elimina el volumen de desarrollo, con las bases `medsupply` y `medsupply_test`. No usarlo como operación habitual.
+
+### Pruebas
+
+Todas requieren Node 26, `make install` y `make db-generate`.
+
+| Comando | Qué ejecuta | Además requiere |
+|---|---|---|
+| `make test` | Pruebas unitarias de backend y frontend. No incluye integración ni E2E | Nada más (no usa PostgreSQL) |
+| `make test-db` | Integración del backend. **Recrea** y migra la base `medsupply_test` (se pierde su contenido) | `make dev-db` y `DATABASE_URL` |
+| `make e2e` | `make test-db` y, solo si pasa, los E2E | `make dev-db`, `DATABASE_URL`, puertos 3100 y 5174 libres y Chromium |
+
+Chromium se instala una sola vez, después de `make install` (requiere red y ~600 MB libres):
+
+```bash
+cd frontend && node_modules/.bin/playwright install chromium
+```
+
+El aviso experimental de Node en las pruebas unitarias del frontend (Jest ESM) y en `test:db` es esperado. `test:db` se ejecuta con `node --experimental-vm-modules` porque el cliente generado de Prisma usa `import()` dinámico, que Jest solo admite con esa opción (TK-02.4).
+
+**Orden de las pruebas.** No ejecutar a la vez `make test-db` y `make e2e` desde distintas terminales: comparten `medsupply_test`. El Makefile solo garantiza el orden dentro de una misma invocación. Los E2E (`npm run test:e2e`) no recrean ni migran la base: usan la que dejó `test:db`, por eso `make e2e` la ejecuta antes. Usan datos de prueba, con un operador y clientes de chat ficticios. No reutilizan servidores existentes en 3100 o 5174 (ver la limitación conocida más abajo) y necesitan `DATABASE_URL` en el entorno o en el `.env` de la raíz (`playwright.config.ts` la necesita siempre, también con `playwright test --list`). El backend de E2E se compila con `npm run build` y arranca con `node dist/server.js`; no toca la entrega (8080).
 
 **Secreto JWT y operador de E2E (TK-01.2).** `playwright.config.ts` genera en cada ejecución un `JWT_SECRET` aleatorio de E2E y una contraseña aleatoria para el operador de E2E. Se crean una sola vez en el proceso principal; los workers los heredan por el entorno. El backend de E2E recibe ese `JWT_SECRET` por el entorno del `webServer`, que tiene prioridad sobre el `.env` cargado con `--env-file-if-exists`. Así no se usa el secreto de desarrollo. Antes de los workers, `e2e/global-setup.ts` ejecuta una vez `backend/tests/e2e-support/upsert-e2e-operator.ts` con el `tsx` del backend. Ese script crea o actualiza solo el operador ficticio `operador.e2e@medsupply.test` en `medsupply_test` y no ejecuta el seed general. Comprueba antes de conectarse que la base destino sea exactamente `medsupply_test`; si no lo es, termina con error sin escribir nada. Ningún valor se imprime, se guarda en disco ni se pasa por la línea de comandos. Si `.env` define `JWT_SECRET`, `e2e/jwt-secret-isolation.spec.ts` comprueba que el backend de E2E rechaza los tokens firmados con él. El script no se incluye en `dist/` ni en la imagen. En CI no existe `.env`, así que esa comprobación del secreto de desarrollo se omite y la ejecución informa un test E2E como omitido (`skipped`); en local, con `JWT_SECRET` en `.env`, se ejecuta.
 
 **Limitación conocida (escenario 35, Playwright 1.64.1).** `reuseExistingServer: false` impide reutilizar un servidor ya existente en 3100 o 5174. Si el puerto lo ocupa un servicio que responde HTTP, `test:e2e` falla en seguida con "is already used". Si lo ocupa un listener que acepta conexiones pero no responde HTTP, la comprobación previa de Playwright puede quedarse bloqueada más allá del `timeout` del `webServer`; en ese caso hay que interrumpir la ejecución y liberar el puerto. No es un cumplimiento completo de "falla si los puertos están ocupados".
 
-```bash
-docker compose ps        # estado
-docker compose down      # detener (conserva los datos)
-docker compose down -v   # reiniciar desde cero: elimina los volúmenes y los datos
-```
-
-#### Migración fallida en desarrollo
+### Migración fallida en desarrollo
 
 Las migraciones van envueltas en `BEGIN;`/`COMMIT;`, así que una migración fallida se revierte entera, pero Prisma deja su fila en `_prisma_migrations` sin terminar y los siguientes `migrate deploy` fallan con P3009.
 
