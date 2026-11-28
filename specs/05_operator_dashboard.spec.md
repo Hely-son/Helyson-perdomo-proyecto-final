@@ -175,6 +175,10 @@ Hay **dos niveles de validación** con responsabilidades distintas.
 - En cualquiera de estos casos el simulador **no envía la solicitud** a `startChatSession` (ESC-56).
 - Con nueve dígitos, envía solo esos dígitos y el backend antepone `+56`, así que el prefijo no se duplica.
 - Estos mensajes pertenecen **exclusivamente** a la validación visual local del campo, como validación básica de formato que ARCHITECTURE permite al frontend ("valida formatos básicos para dar feedback rápido"). **No** son respuestas conversacionales del bot ni códigos de error HTTP.
+- El formulario de ingreso se adapta al ancho disponible: el prefijo, el campo, los avisos y los botones quedan dentro de su contenedor.
+- **Clientes de demostración.** Bajo el botón **Iniciar conversación** se muestran, con nombre y nueve dígitos, los tres clientes activos ficticios del seed: Clínica Demo Norte (`911111111`), Farmacia Demo Centro (`922222222`) y Hospital Demo Sur (`933333333`). El cliente inactivo no se muestra.
+  - Elegir uno **solo rellena el campo** y quita los avisos anteriores. **No** llama a `startChatSession` ni inicia la conversación: hay que pulsar **Iniciar conversación**, y el flujo de identificación es el mismo que al escribir el número.
+  - **Dependencia de datos.** La lista es una copia manual, en `frontend/src/chat/demo-customers.ts`, de los clientes activos de `backend/src/seed/fixtures.ts` (archivo de origen). No hay sincronización automática: un cambio en esos clientes obliga a actualizar la lista y esta sección. Se muestra sin consultar la base, así que identificar a esos clientes requiere que el seed se haya ejecutado.
 
 **B. Validación del backend.**
 

@@ -99,6 +99,7 @@ stateDiagram-v2
 
 - El plazo es `CHAT_SESSION_TTL_MINUTES`, configurable, 30 minutos por defecto (CH-11, TK-00.1).
 - Una sesión descartada no se recupera: el cliente inicia otra con `startChatSession`, con el carrito vacío (CH-11, PRD §10). El botón de reinicio del simulador hace lo mismo (TK-05.4).
+- **Cambiar número** (simulador, CH-01). Durante la conversación, esta acción vuelve al ingreso de teléfono y limpia la interfaz: mensajes, borrador, avisos y campo de teléfono. No llama a la API ni descarta la sesión del backend, que conserva su carrito hasta expirar (CH-11); la interfaz ya no puede usarla. La conversación siguiente empieza al pulsar **Iniciar conversación**. Queda deshabilitada mientras hay una petición en curso.
 - Las sesiones se pierden al reiniciar el backend (PRD §10). No hay persistencia.
 - **Varias sesiones del mismo cliente** pueden estar abiertas a la vez, cada una con su propio carrito. La competencia por stock entre ellas se resuelve con las validaciones transaccionales de la confirmación (RN-02; DP-09).
 - **Procesamiento en serie por sesión (DP-08).** Los mensajes de una misma sesión se procesan de uno en uno; ver F-7, "Mensajes simultáneos". La garantía supone **una sola instancia del backend**, coherente con las sesiones en memoria (ARCHITECTURE, "Limitaciones conocidas").

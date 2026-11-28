@@ -2,9 +2,10 @@
 // sin lógica de flujo. El sessionId vive solo en estado de React (D1) y el texto del bot se pinta como texto.
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, Input, Space, Typography } from 'antd';
-import { ReloadOutlined } from '@ant-design/icons';
+import { ReloadOutlined, SwapOutlined } from '@ant-design/icons';
 import { ApiError } from '../api/client';
 import { sendChatMessage, startChatSession, type ChatReply } from '../api/chat';
+import { DEMO_CUSTOMERS } from '../chat/demo-customers';
 import { validateChatPhone } from '../chat/phone';
 
 interface Bubble {
@@ -76,6 +77,24 @@ export default function ChatPage() {
     void start(check.digits);
   }
 
+  /** Solo rellena el campo y quita los avisos anteriores; la conversación se inicia con el botón. */
+  function selectDemoCustomer(phone: string): void {
+    setPhoneInput(phone);
+    setPhoneWarning(null);
+    setNotice(null);
+  }
+
+  /** Vuelve al ingreso de teléfono con la interfaz limpia, sin llamar a la API: la sesión del backend expira sola (CH-11). */
+  function changeNumber(): void {
+    setSessionId(null);
+    setDigits(null);
+    setBubbles([]);
+    setDraft('');
+    setNotice(null);
+    setPhoneInput('');
+    setPhoneWarning(null);
+  }
+
   async function handleSend(): Promise<void> {
     const text = draft.trim();
     if (sessionId === null || text === '' || busy) return;
@@ -98,19 +117,25 @@ export default function ChatPage() {
   return (
     <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, background: '#ece5dd' }}>
       <Card style={{ width: '100%', maxWidth: 560 }} styles={{ body: { padding: 0 } }}>
-        <div style={{ background: '#075e54', color: '#fff', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ background: '#075e54', color: '#fff', padding: '12px 16px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
           <Typography.Title level={4} style={{ margin: 0, color: '#fff' }}>
             Simulador de chat
           </Typography.Title>
           {inConversation && digits !== null && (
-            <Button icon={<ReloadOutlined />} disabled={busy} onClick={() => void start(digits)}>
-              Reiniciar conversación
-            </Button>
+            <Space wrap>
+              {/* Deshabilitado con una petición en curso: su respuesta no debe llegar a la conversación siguiente. */}
+              <Button icon={<SwapOutlined />} disabled={busy} onClick={changeNumber}>
+                Cambiar número
+              </Button>
+              <Button icon={<ReloadOutlined />} disabled={busy} onClick={() => void start(digits)}>
+                Reiniciar conversación
+              </Button>
+            </Space>
           )}
         </div>
 
         {!inConversation && (
-          <Space direction="vertical" size="middle" style={{ width: '100%', padding: 16 }}>
+          <Space direction="vertical" size="middle" style={{ width: '100%', padding: 16, boxSizing: 'border-box' }}>
             <Typography.Text type="secondary">Ingresa el teléfono del cliente para iniciar la conversación.</Typography.Text>
             <Space.Compact style={{ width: '100%' }}>
               <Space.Addon>+56</Space.Addon>
@@ -128,6 +153,20 @@ export default function ChatPage() {
             <Button type="primary" loading={busy} onClick={handleStart}>
               Iniciar conversación
             </Button>
+            <Space direction="vertical" size="small" style={{ width: '100%' }}>
+              <Typography.Text type="secondary">Clientes de demostración (datos ficticios). Elige uno para completar el campo.</Typography.Text>
+              {DEMO_CUSTOMERS.map((customer) => (
+                <Button
+                  key={customer.phone}
+                  block
+                  // Alto automático y salto de línea: el nombre no desborda en pantallas estrechas.
+                  style={{ height: 'auto', whiteSpace: 'normal', paddingBlock: 4 }}
+                  onClick={() => selectDemoCustomer(customer.phone)}
+                >
+                  {`${customer.businessName} — ${customer.phone}`}
+                </Button>
+              ))}
+            </Space>
           </Space>
         )}
 

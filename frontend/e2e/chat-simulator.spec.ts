@@ -1,9 +1,11 @@
-import { test, expect, type APIRequestContext, type Page, type Route } from '@playwright/test';
+import { test, expect, type APIRequestContext, type Locator, type Page, type Route } from '@playwright/test';
 import {
   BACKEND_URL,
   E2E_CHAT_CUSTOMER_NAME,
   E2E_CHAT_CUSTOMER_NATIONAL_PHONE,
   E2E_OPERATOR_EMAIL,
+  E2E_SECOND_CHAT_CUSTOMER_NAME,
+  E2E_SECOND_CHAT_CUSTOMER_NATIONAL_PHONE,
   e2eOperatorPassword,
 } from './support/e2e-env';
 
@@ -368,3 +370,306 @@ test('QA-05.4-06 · control de seguridad: el texto del bot se muestra como texto
   await expect(conversation(page).locator('img, b')).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
 });
+
+// =====================================================================================================================
+// Pantalla de ingreso (spec 05 §6.3 A): el formulario se adapta al ancho disponible sin salirse de la tarjeta.
+// Se comparan los bordes con los de la tarjeta: en pantallas anchas el desborde no genera scroll de página.
+// =====================================================================================================================
+const WIDTHS = [320, 375, 768, 1280];
+
+/** Comprueba que cada elemento visible queda dentro de los bordes horizontales de la tarjeta (tolerancia de subpíxel). */
+async function expectInsideCard(page: Page, targets: [string, Locator][]): Promise<void> {
+  const card = await page.locator('.ant-card').boundingBox();
+  expect(card, 'tarjeta del simulador').not.toBeNull();
+  const { x: cardLeft, width: cardWidth } = card as { x: number; width: number };
+  for (const [name, target] of targets) {
+    await expect(target, name).toBeVisible();
+    const box = (await target.boundingBox()) as { x: number; width: number };
+    expect.soft(box.x, `${name}: borde izquierdo`).toBeGreaterThanOrEqual(cardLeft - 0.5);
+    expect.soft(box.x + box.width, `${name}: borde derecho`).toBeLessThanOrEqual(cardLeft + cardWidth + 0.5);
+  }
+}
+
+for (const width of WIDTHS) {
+  test(`ingreso de teléfono · ${width}px: el formulario y sus avisos quedan dentro de la tarjeta`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.route(
+      (url) => url.pathname === '/api/v1/chat/sessions',
+      (route) => fulfillJson(route, 200, { sessionId: null, active: false, messages: [{ text: NOT_FOUND_MESSAGE }] }),
+    );
+    await openChat(page);
+    await phoneField(page).fill('900000000');
+    await startButton(page).click();
+
+    await expectInsideCard(page, [
+      ['formulario', page.locator('.ant-card-body > .ant-space')],
+      ['prefijo +56', page.getByText('+56', { exact: true })],
+      ['campo Teléfono', phoneField(page)],
+      ['aviso de la API', page.getByRole('alert')],
+      ['botón Iniciar conversación', startButton(page)],
+    ]);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, 'scroll horizontal de la página').toBeLessThanOrEqual(0);
+  });
+}
+
+// =====================================================================================================================
+// Clientes de demostración (spec 05 §6.3 A). La API se intercepta: la base de E2E no ejecuta el seed, así que estas
+// pruebas verifican la interfaz y lo que envía, no que esos teléfonos existan en una base concreta.
+// =====================================================================================================================
+const DEMO_CUSTOMERS = [
+  { name: 'Clínica Demo Norte', phone: '911111111' },
+  { name: 'Farmacia Demo Centro', phone: '922222222' },
+  { name: 'Hospital Demo Sur', phone: '933333333' },
+];
+const demoButton = (page: Page, { name, phone }: { name: string; phone: string }) =>
+  page.getByRole('button', { name: `${name} — ${phone}`, exact: true });
+
+/** Intercepta startChatSession y devuelve la lista (viva) de cuerpos enviados. */
+async function recordStarts(page: Page, reply: ChatReply, status: number): Promise<unknown[]> {
+  const starts: unknown[] = [];
+  await page.route(
+    (url) => url.pathname === '/api/v1/chat/sessions',
+    async (route) => {
+      starts.push(route.request().postDataJSON());
+      await fulfillJson(route, status, reply);
+    },
+  );
+  return starts;
+}
+
+const OPENED_REPLY: ChatReply = { sessionId: SOME_UUID, active: true, messages: [{ text: 'Hola, Cliente de prueba.' }] };
+
+test('clientes de demostración · muestra solo los tres clientes activos, con nombre y teléfono', async ({ page }) => {
+  await openChat(page);
+  await expect(page.getByText(/Clientes de demostración/)).toBeVisible();
+  for (const customer of DEMO_CUSTOMERS) await expect(demoButton(page, customer)).toBeVisible();
+  await expect(page.getByRole('button', { name: / — \d{9}$/ })).toHaveCount(DEMO_CUSTOMERS.length);
+  await expect(page.getByText(/944444444|Inactivo/)).toHaveCount(0);
+});
+
+for (const customer of DEMO_CUSTOMERS) {
+  test(`clientes de demostración · ${customer.name}: elegirlo solo rellena el campo; al iniciar se envía su teléfono`, async ({ page }) => {
+    const starts = await recordStarts(page, OPENED_REPLY, 201);
+    await openChat(page);
+
+    await demoButton(page, customer).click();
+
+    await expect(phoneField(page)).toHaveValue(customer.phone);
+    await expect(messageField(page), 'no inicia la conversación').toHaveCount(0);
+    await page.waitForTimeout(300); // margen para detectar una petición enviada tarde
+    expect(starts, 'elegir no llama a startChatSession').toHaveLength(0);
+
+    await startButton(page).click();
+
+    await expect(conversation(page)).toBeVisible();
+    expect(starts, 'una sola petición con el teléfono elegido').toEqual([{ phone: customer.phone }]);
+  });
+}
+
+test('clientes de demostración · elegir uno quita el aviso de formato y el aviso de la API', async ({ page }) => {
+  await recordStarts(page, { sessionId: null, active: false, messages: [{ text: NOT_FOUND_MESSAGE }] }, 200);
+  await openChat(page);
+
+  await phoneField(page).fill('123');
+  await startButton(page).click();
+  const formatWarning = page.getByText(/Faltan 6 d[ií]gitos/);
+  await expect(formatWarning).toBeVisible();
+  await demoButton(page, DEMO_CUSTOMERS[0]!).click();
+  await expect(formatWarning).toHaveCount(0);
+
+  await phoneField(page).fill('900000000');
+  await startButton(page).click();
+  await expect(page.getByRole('alert')).toContainText(NOT_FOUND_MESSAGE);
+  await demoButton(page, DEMO_CUSTOMERS[1]!).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+for (const width of WIDTHS) {
+  test(`clientes de demostración · ${width}px: los botones quedan dentro de la tarjeta`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openChat(page);
+
+    await expectInsideCard(
+      page,
+      DEMO_CUSTOMERS.map((c): [string, Locator] => [c.name, demoButton(page, c)]),
+    );
+    for (const customer of DEMO_CUSTOMERS) {
+      // El texto no se recorta dentro del botón (en anchos estrechos pasa a varias líneas).
+      const clipped = await demoButton(page, customer).evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(clipped, `${customer.name}: texto recortado`).toBeLessThanOrEqual(0);
+    }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, 'scroll horizontal de la página').toBeLessThanOrEqual(0);
+  });
+}
+
+// =====================================================================================================================
+// "Cambiar número" (spec 03 §3 y §4.1): vuelve al ingreso de teléfono sin dejar nada de la conversación anterior.
+// =====================================================================================================================
+const changeNumberButton = (page: Page) => page.getByRole('button', { name: 'Cambiar número' });
+
+test('cambiar número · vuelve al ingreso limpio y otro cliente de demostración inicia su propia conversación', async ({ page }) => {
+  const [first, second] = [DEMO_CUSTOMERS[0]!, DEMO_CUSTOMERS[1]!];
+  const secondSession = '9a7b3c11-2d4e-4f60-8a91-5b6c7d8e9f01';
+  const calls: { path: string; body: unknown }[] = [];
+  await page.route(
+    (url) => url.pathname.startsWith('/api/v1/chat/'),
+    async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const body = request.postDataJSON() as { phone?: string };
+      calls.push({ path: url.pathname, body });
+      if (isMessage(url, request.method())) {
+        await fulfillJson(route, 200, { sessionId: SOME_UUID, active: true, messages: [{ text: 'Carrito anterior: Guantes × 2' }] });
+        return;
+      }
+      const isFirst = body.phone === first.phone;
+      await fulfillJson(route, 201, {
+        sessionId: isFirst ? SOME_UUID : secondSession,
+        active: true,
+        messages: [{ text: `Hola, ${isFirst ? first.name : second.name}.` }],
+      });
+    },
+  );
+  await openChat(page);
+  await expect(changeNumberButton(page), 'sin conversación no hay nada que cambiar').toHaveCount(0);
+  await demoButton(page, first).click();
+  await startButton(page).click();
+  await send(page, '2');
+  await expect(botBubbles(page).last()).toHaveText('Carrito anterior: Guantes × 2');
+  await messageField(page).fill('borrador sin enviar');
+
+  await expect(changeNumberButton(page)).toBeInViewport();
+  await changeNumberButton(page).click();
+
+  await expect(phoneField(page)).toHaveValue('');
+  await expect(startButton(page)).toBeVisible();
+  for (const customer of DEMO_CUSTOMERS) await expect(demoButton(page, customer)).toBeVisible();
+  await expect(conversation(page)).toHaveCount(0);
+  await expect(messageField(page)).toHaveCount(0);
+  await expect(page.getByText(/Carrito anterior|Hola, /)).toHaveCount(0);
+  await expect(resetButton(page)).toHaveCount(0);
+  await expect(changeNumberButton(page)).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await demoButton(page, second).click();
+  await page.waitForTimeout(300); // margen para detectar una petición enviada tarde
+  expect(calls, 'ni volver ni elegir cliente llaman a la API').toHaveLength(2);
+  await expect(conversation(page)).toHaveCount(0);
+
+  await startButton(page).click();
+
+  await expect.poll(() => botTexts(page), WAIT).toEqual([`Hola, ${second.name}.`]);
+  await expect(customerBubbles(page)).toHaveCount(0);
+  await expect(messageField(page), 'sin el borrador anterior').toHaveValue('');
+  expect(calls.at(-1)).toEqual({ path: '/api/v1/chat/sessions', body: { phone: second.phone } });
+  const sent = await send(page, '1');
+  expect(sent.url, 'los mensajes van a la sesión nueva').toContain(secondSession);
+});
+
+test('cambiar número · el aviso de error de la conversación no pasa a la pantalla de ingreso', async ({ page }) => {
+  await page.route(
+    (url) => url.pathname.startsWith('/api/v1/chat/'),
+    async (route) => {
+      const request = route.request();
+      if (isMessage(new URL(request.url()), request.method())) {
+        await fulfillJson(route, 404, { error: { code: 'SESSION_INVALID', message: SESSION_INVALID_MESSAGE } });
+        return;
+      }
+      await fulfillJson(route, 201, OPENED_REPLY);
+    },
+  );
+  await openChat(page);
+  await phoneField(page).fill('911111111');
+  await startButton(page).click();
+  await send(page, '1');
+  await expect(page.getByRole('alert')).toContainText(SESSION_INVALID_MESSAGE);
+
+  await changeNumberButton(page).click();
+
+  await expect(phoneField(page)).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('cambiar número · se deshabilita mientras hay una respuesta pendiente', async ({ page }) => {
+  let release = (): void => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    (url) => url.pathname.startsWith('/api/v1/chat/'),
+    async (route) => {
+      const request = route.request();
+      if (isMessage(new URL(request.url()), request.method())) {
+        await pending;
+        await fulfillJson(route, 200, { sessionId: SOME_UUID, active: true, messages: [{ text: 'Respuesta tardía' }] });
+        return;
+      }
+      await fulfillJson(route, 201, OPENED_REPLY);
+    },
+  );
+  await openChat(page);
+  await phoneField(page).fill('911111111');
+  await startButton(page).click();
+  await expect(changeNumberButton(page)).toBeEnabled();
+
+  await messageField(page).fill('1');
+  await sendButton(page).click();
+  await expect(changeNumberButton(page)).toBeDisabled();
+
+  release();
+  await expect(botBubbles(page).last()).toHaveText('Respuesta tardía');
+  await expect(changeNumberButton(page)).toBeEnabled();
+});
+
+test('cambiar número · backend real: el segundo cliente empieza sin mensajes ni carrito del primero', async ({ page, request }) => {
+  await ensureChatProduct(request);
+  const first = await startViaUi(page, E2E_CHAT_CUSTOMER_NATIONAL_PHONE);
+  expect(first.reply.sessionId, 'sesión del primer cliente E2E').not.toBeNull();
+  const catalog = ((await send(page, '1')).body as ChatReply).messages.map((m) => m.text).join('\n');
+  const productLine = new RegExp(`^(\\d+)\\) ${PRODUCT_NAME.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} - `, 'm').exec(catalog);
+  expect(productLine, `el catálogo del chat lista "${PRODUCT_NAME}"`).not.toBeNull();
+  await send(page, (productLine as RegExpExecArray)[1]!);
+  await send(page, '2');
+  await expect(botBubbles(page).last()).toContainText(`${PRODUCT_NAME} × 2`);
+
+  await changeNumberButton(page).click();
+  await phoneField(page).fill(E2E_SECOND_CHAT_CUSTOMER_NATIONAL_PHONE);
+  const startPromise = page.waitForResponse((r) => isStart(new URL(r.url()), r.request().method()));
+  await startButton(page).click();
+  const second = (await (await startPromise).json()) as ChatReply;
+
+  expect(second.sessionId).not.toBeNull();
+  expect(second.sessionId).not.toBe(first.reply.sessionId);
+  const greeting = second.messages.map((m) => m.text);
+  expect(greeting.join('\n')).toContain(E2E_SECOND_CHAT_CUSTOMER_NAME);
+  await expect.poll(() => botTexts(page), WAIT).toEqual(greeting);
+  await expect(customerBubbles(page)).toHaveCount(0);
+
+  const catalog2 = ((await send(page, '1')).body as ChatReply).messages.map((m) => m.text).join('\n');
+  const viewCart = /^(\d+)\) Ver carrito/m.exec(catalog2);
+  expect(viewCart, 'el catálogo ofrece "Ver carrito"').not.toBeNull();
+  await send(page, (viewCart as RegExpExecArray)[1]!);
+  await expect(botBubbles(page).last()).toContainText(/vac[ií]o/i);
+  await expect(conversation(page).getByText(`${PRODUCT_NAME} × 2`)).toHaveCount(0);
+});
+
+for (const width of WIDTHS) {
+  test(`cambiar número · ${width}px: la cabecera de la conversación queda dentro de la tarjeta`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await recordStarts(page, OPENED_REPLY, 201);
+    await openChat(page);
+    await phoneField(page).fill('911111111');
+    await startButton(page).click();
+
+    await expectInsideCard(page, [
+      ['título', page.getByRole('heading', { name: 'Simulador de chat' })],
+      ['botón Cambiar número', changeNumberButton(page)],
+      ['botón Reiniciar conversación', resetButton(page)],
+    ]);
+    await expect(changeNumberButton(page)).toBeInViewport();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, 'scroll horizontal de la página').toBeLessThanOrEqual(0);
+  });
+}
