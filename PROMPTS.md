@@ -4834,3 +4834,770 @@ No modifiques archivos de trabajo ni alteres datos existentes.
 **Qué salió:** Se verificó la sincronización final en a55b7a0. Se retiraron selectivamente los cinco contenedores, el volumen y la red pertenecientes al proyecto aislado de validación, además de los scratchpads temporales. Se conservaron los recursos de otros proyectos y los datos de medsupply-dev.
 
 El estado final de Git quedó con PROMPTS.md como único archivo modificado en el working tree, fuera del alcance y sin incluirlo en los commits.
+
+# Prompt 2.D.107: Analizar el alcance y la elegibilidad de TK-00.5
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Analiza el ticket TK-00.5 — Infraestructura de pruebas automatizadas.
+Antes de proponer cambios, revisa:
+- La descripción, criterios de aceptación y Definition of Done del ticket.
+- Las dependencias y los tickets que consumirán esta infraestructura.
+- La arquitectura y las tecnologías actualmente definidas.
+- Las decisiones y restricciones ya aprobadas para el MVP.
+Determina si el ticket está en condiciones de comenzar y qué aspectos necesitan decisiones técnicas antes de implementar.
+Presta especial atención a:
+- Pruebas de integración del backend con PostgreSQL real.
+- Pruebas unitarias del frontend sin renderizar componentes.
+- Pruebas E2E con Playwright.
+- Aislamiento de la base de datos de pruebas.
+- Concurrencia y ejecución de peticiones HTTP reales.
+- Compatibilidad con Docker y el entorno de desarrollo.
+No modifiques archivos ni instales dependencias. Entrega un análisis de elegibilidad, riesgos, dependencias y decisiones pendientes.
+```
+
+**Qué salió:** Se identificó que TK-00.5 era necesario para habilitar las pruebas de los siguientes tickets, pero requería resolver previamente aspectos relacionados con el aislamiento de `medsupply_test`, la recreación mediante migraciones, la concurrencia y la integración de Jest y Playwright.
+También se detectó una discrepancia entre el DoD general y la asignación de CI a TK-00.7. Se determinó que debía tratarse como una excepción específica del ticket, sin declarar cumplido el requisito de CI.
+El ticket quedó sujeto a decisiones técnicas antes de implementar.
+
+# Prompt 2.D.108: Definir las decisiones técnicas de la infraestructura de pruebas
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+A partir del análisis de TK-00.5, prepara una propuesta de decisiones técnicas para implementar la infraestructura de pruebas.
+Evalúa las alternativas considerando el alcance real del MVP y las tecnologías existentes.
+Incluye decisiones para:
+1. Separación entre pruebas unitarias y pruebas de integración del backend.
+2. Recreación y limpieza de la base de datos de pruebas.
+3. Conexiones PostgreSQL y pruebas de concurrencia.
+4. Integración de Supertest con un servidor HTTP real.
+5. Runner de pruebas unitarias del frontend.
+6. Integración de Playwright E2E.
+7. Puertos y servidores utilizados durante E2E.
+8. Versiones de dependencias.
+9. Compatibilidad con Node 26 y macOS arm64.
+10. Documentación y ejecución local.
+para cada decisión:
+- Describe la alternativa recomendada.
+- Explica por qué es adecuada para el MVP.
+- Identifica riesgos y limitaciones.
+- Indica qué requiere validación experimental.
+- Separa las decisiones técnicas de las autorizaciones para ejecutar cambios.
+No modifiques archivos ni implementes la solución.
+```
+
+**Qué salió:** Se preparó el conjunto de decisiones D-1 a D-12. La propuesta contempló Jest y Supertest para backend, Jest para funciones puras del frontend y Playwright Test para E2E.
+Se definió que la base de pruebas sería `medsupply_test`, aislada de `medsupply`, y que la ejecución de E2E utilizaría servidores y puertos independientes de los entornos de desarrollo y entrega.
+También se identificaron las comprobaciones experimentales necesarias antes de aprobar la implementación, especialmente la compatibilidad de las herramientas con Node 26 en macOS arm64.
+
+# Prompt 2.D.109: Revisar los riesgos de aislamiento y ejecución de las pruebas
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Profundiza en los riesgos técnicos de la propuesta de TK-00.5 antes de cerrar las decisiones.
+Analiza especialmente:
+- Cómo recrear medsupply_test sin afectar medsupply.
+- Cómo comprobar que las operaciones destructivas se ejecutan exclusivamente contra la base de pruebas.
+- Cómo evitar que una conexión abierta impida la recreación de la base.
+- Cómo garantizar que la limpieza entre pruebas utilice una única conexión.
+- Cómo comprobar que el pool admite conexiones simultáneas reales.
+- Cómo ejecutar peticiones HTTP concurrentes contra un servidor real.
+- Cómo evitar conflictos entre los puertos de desarrollo, entrega y E2E.
+- Cómo asegurar que Playwright no reutilice servidores existentes.
+- Cómo ejecutar E2E sin depender de una base distinta de medsupply_test.
+Distingue los riesgos que pueden resolverse mediante diseño de aquellos que necesitan una prueba experimental.
+No modifiques archivos ni ejecutes operaciones contra PostgreSQL.
+```
+
+**Qué salió:** Se precisaron las salvaguardas para la base de pruebas: comprobación de `current_database()`, uso de una constante literal para `medsupply_test`, conexión dedicada para la limpieza y prohibición de utilizar `WITH (FORCE)`.
+
+También se estableció que la recreación y la limpieza entre pruebas debían ser operaciones independientes. Para las pruebas de concurrencia se acordó verificar conexiones PostgreSQL distintas y peticiones HTTP paralelas reales, sin presentar estas comprobaciones como pruebas de concurrencia de negocio..
+
+# Prompt 2.D.109: Revisar los riesgos de aislamiento y ejecución de las pruebas
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Profundiza en los riesgos técnicos de la propuesta de TK-00.5 antes de cerrar las decisiones.
+Analiza especialmente:
+- Cómo recrear medsupply_test sin afectar medsupply.
+- Cómo comprobar que las operaciones destructivas se ejecutan exclusivamente contra la base de pruebas.
+- Cómo evitar que una conexión abierta impida la recreación de la base.
+- Cómo garantizar que la limpieza entre pruebas utilice una única conexión.
+- Cómo comprobar que el pool admite conexiones simultáneas reales.
+- Cómo ejecutar peticiones HTTP concurrentes contra un servidor real.
+- Cómo evitar conflictos entre los puertos de desarrollo, entrega y E2E.
+- Cómo asegurar que Playwright no reutilice servidores existentes.
+- Cómo ejecutar E2E sin depender de una base distinta de medsupply_test.
+Distingue los riesgos que pueden resolverse mediante diseño de aquellos que necesitan una prueba experimental.
+No modifiques archivos ni ejecutes operaciones contra PostgreSQL.
+```
+
+**Qué salió:** Se precisaron las salvaguardas para la base de pruebas: comprobación de `current_database()`, uso de una constante literal para `medsupply_test`, conexión dedicada para la limpieza y prohibición de utilizar `WITH (FORCE)`.
+También se estableció que la recreación y la limpieza entre pruebas debían ser operaciones independientes. Para las pruebas de concurrencia se acordó verificar conexiones PostgreSQL distintas y peticiones HTTP paralelas reales, sin presentar estas comprobaciones como pruebas de concurrencia de negocio.
+
+# Prompt 2.D.111: Aclarar el alcance documental y las responsabilidades de implementación
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Antes de autorizar la implementación de TK-00.5, revisa el alcance documental y la distribución de responsabilidades.
+Determina:
+- Qué documentación debe actualizarse para reflejar la infraestructura de pruebas.
+- Qué información debe quedar registrada en el tracker.
+- Qué decisiones pertenecen al bloque de habilitadores.
+- Qué evidencias deben conservarse para QA y seguridad.
+- Qué responsabilidades corresponden a cada especialista.
+Considera la participación secuencial de:
+- qa-bdd-analyst.
+- database-engineer.
+- backend-engineer.
+- frontend-engineer.
+- infrastructure-engineer.
+- security-engineer.
+Evita duplicar documentación o crear artefactos que no aporten al MVP.
+No modifiques archivos. Presenta las responsabilidades y los cambios documentales propuestos.
+```
+
+**Qué salió:**Se precisó que la documentación debía reflejar la infraestructura realmente implementada y sus limitaciones, sin duplicar información ni introducir documentación innecesaria.
+Se mantuvo la separación entre el tracker, el bloque de decisiones del ticket, la arquitectura y la matriz QA. También se estableció que las responsabilidades técnicas debían distribuirse entre los especialistas, con revisión independiente de QA y seguridad.
+
+# Prompt 2.D.112: Construir la matriz de escenarios de prueba
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+A partir de las decisiones técnicas aprobadas para TK-00.5, solicita al qa-bdd-analyst que construya una matriz de escenarios verificables.
+La matriz debe cubrir los criterios de aceptación y las restricciones del ticket.
+Incluye escenarios para:
+- Recreación de medsupply_test mediante migraciones.
+- Protección de la base medsupply.
+- Limpieza de datos y reinicio de secuencias entre pruebas.
+- Rechazo de conexiones o configuraciones inseguras.
+- Pool con más de una conexión PostgreSQL.
+- Peticiones HTTP concurrentes.
+- Ejemplos de integración backend.
+- Pruebas unitarias del frontend sin renderizado.
+- Cobertura de ESC-45 y ESC-49a.
+- Pruebas E2E de navegación y menú para ESC-40.
+- Configuración de Playwright y aislamiento de puertos.
+- Scripts, documentación y compatibilidad de herramientas.
+Cada escenario debe incluir:
+- Identificador estable.
+- Comportamiento que debe verificarse.
+- Resultado esperado.
+- Evidencia necesaria.
+- Responsable técnico propuesto.
+No implementes los escenarios ni modifiques archivos. Entrega la matriz para revisión.
+```
+
+**Qué salió:** El qa-bdd-analyst entregó una matriz de 47 escenarios, identificados como QA-00.5-01 a QA-00.5-47.
+La matriz permitió distribuir las comprobaciones entre los especialistas y distinguir las pruebas de infraestructura de las pruebas funcionales de negocio, que permanecían fuera del alcance de TK-00.5.
+
+# Prompt 2.D.113: Revisar y ajustar los escenarios QA
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Revisa los 47 escenarios propuestos por qa-bdd-analyst para TK-00.5.
+Contrasta cada escenario con:
+- Las decisiones técnicas D-1 a D-12.
+- Los criterios de aceptación originales.
+- Las exclusiones del ticket.
+- Las decisiones de arquitectura ya aprobadas.
+- Las limitaciones propias del MVP.
+Identifica escenarios redundantes, incompletos o que adelanten funcionalidades de otros tickets.
+Distribuye las responsabilidades entre database-engineer, backend-engineer, frontend-engineer e infrastructure-engineer.
+Mantén qa-bdd-analyst como responsable de la verificación independiente y asigna la revisión de seguridad a security-engineer.
+No agregues alcance funcional nuevo. Conserva los identificadores existentes y presenta los ajustes para aprobación.
+```
+
+**Qué salió:**Se revisaron los 47 escenarios: 24 permanecieron sin cambios y 23 fueron ajustados. No se agregaron ni eliminaron escenarios.
+Se definieron responsables por especialidad y se reservó al qa-bdd-analyst la verificación independiente. También se acordó que los especialistas implementarían las pruebas de sus propios componentes, evitando concentrar toda la autoría en QA.
+Se aprobaron las precisiones A1–A15, entre ellas el uso de un servidor HTTP real, la separación entre `test:db` y `test:e2e`, la exclusión de `router.ts` de las pruebas unitarias y la ejecución serial de las suites que comparten `medsupply_test`.
+
+# Prompt 2.D.114: Formalizar las decisiones y autorizar la preparación técnica
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Consolida las decisiones técnicas aprobadas para TK-00.5.
+Registra:
+- Las decisiones D-1 a D-12.
+- Los escenarios QA-00.5-01 a QA-00.5-47 y sus responsabilidades.
+- Las precisiones A1–A15.
+- Las exclusiones y dependencias.
+- Las condiciones de validación experimental.
+Mantén las decisiones separadas de la implementación.
+Actualiza únicamente los artefactos documentales autorizados para registrar el análisis del ticket y su estado.
+No instales dependencias, no modifiques código, no ejecutes pruebas ni realices operaciones sobre PostgreSQL.
+Al terminar, informa los archivos modificados, el diff y cualquier discrepancia con las decisiones aprobadas.
+```
+
+**Qué salió:** Se autorizó Gate 1 y la primera autorización de ejecución. El ticket pasó a `En análisis`, con `qa-bdd-analyst` como responsable.
+Se registraron las decisiones D-1 a D-12, la excepción específica de CI y la estimación ajustada a ocho puntos. También se incorporó la aclaración de que `npm test` y `npm run test:db` son suites complementarias, no comandos equivalentes.
+No se implementó código ni se ejecutaron pruebas en esta etapa.
+
+# Prompt 2.D.115: Validar experimentalmente la compatibilidad de las tecnologías
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Antes de implementar TK-00.5, realiza las comprobaciones experimentales de viabilidad definidas en D-11.
+Trbaja exclusivamente en copias temporales aisladas. No modifiques el repositorio.
+Comprueba:
+1. Node 26 en macOS arm64.
+2. Instalación y ejecución de Playwright Test 1.64.1 con Chromium.
+3. Compatibilidad de Jest 30.5.2 y ts-jest 29.4.15 con TypeScript ESM.
+4. Importación y pruebas de funciones puras del frontend sin renderizar componentes.
+5. Integración del typecheck de las pruebas frontend y E2E.
+6. Recreación aislada de medsupply_test mediante PostgreSQL.
+7. Ejecución de Prisma migrate deploy contra la base de pruebas.
+8. Arranque del backend compilado para E2E con configuración de entorno independiente.
+Para cada comprobación:
+- Registra los comandos ejecutados.
+- Conserva los resultados y códigos de salida.
+- Identifica incompatibilidades.
+- No cambies versiones ni refactorices código para ocultar fallos.
+- Si una comprobación no es viable, detente y presenta la evidencia.
+No ejecutes operaciones destructivas sobre medsupply ni sobre bases ajenas a la prueba aislada.
+```
+
+**Qué salió:** Las ocho comprobaciones de viabilidad resultaron técnicamente satisfactorias.
+Se confirmó Node 26 en macOS arm64, Playwright 1.64.1 con Chromium y Jest en modo ESM. También se validaron la recreación de `medsupply_test`, la aplicación de migraciones mediante Prisma y el arranque del backend compilado.
+Se identificaron condiciones que debían respetarse durante la implementación: Jest requería `--experimental-vm-modules`, el typecheck necesitaba configuraciones específicas y el backend E2E debía cargar el entorno mediante `--env-file-if-exists`.
+Las pruebas se realizaron en scratchpads; el repositorio permaneció sin modificaciones durante esta validación.
+
+# Prompt 2.D.116: Resolver las precisiones técnicas derivadas de D-11
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Analiza los resultados de D-11 y prepara las decisiones finales necesarias antes de implementar TK-00.5.
+Considera las siguientes condiciones:
+- Jest debe ejecutarse en ESM mediante node --experimental-vm-modules.
+- Se debe conservar verbatimModuleSyntax.
+- El typecheck de pruebas unitarias y E2E debe integrarse en npm run typecheck sin alterar el build de Docker.
+- El backend E2E debe arrancar con node --env-file-if-exists y permitir que las variables explícitas prevalezcan sobre el archivo .env.
+- La recreación de medsupply_test debe tolerar exclusivamente SQLSTATE 3D000 cuando la base no exista.
+- No se debe ocultar el error 55006 por conexiones abiertas.
+- Playwright debe ejecutarse mediante CLI/API, sin MCP.
+- No deben cambiarse versiones ni introducirse dependencias adicionales sin autorización.
+Prepara las decisiones H1–H3 y las precisiones derivadas de D-11.
+No modifiques el repositorio. Presenta las recomendaciones y sus consecuencias para la implementación.
+```
+
+**Qué salió:** Se aprobaron H1–H3:
+- Jest utilizaría ESM nativo, aceptando el aviso experimental de Node.
+- El typecheck incluiría las pruebas unitarias y E2E mediante configuraciones específicas, sin incorporar esas referencias al `tsconfig.json` raíz.
+- El backend E2E arrancaría con `node --env-file-if-exists=../.env dist/server.js`, respetando la precedencia de las variables de entorno.
+También se aprobó tolerar exclusivamente el error `3D000` durante la recreación cuando `medsupply_test` no existiera. Cualquier otro error debía propagarse.
+Estas precisiones dejaron preparada la implementación sin modificar todavía el código del proyecto.
+
+# Prompt 2.D.117: Implementar la infraestructura de pruebas de base de datos
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Implementa la infraestructura de pruebas de base de datos de TK-00.5.
+Delega el trabajo en database-engineer, respetando las decisiones D-1 a D-12 y los escenarios QA asignados.
+Implementa:
+- Recreación aislada de medsupply_test.
+- Aplicación de migraciones mediante Prisma migrate deploy.
+- Salvaguardas para impedir operaciones sobre medsupply.
+- Limpieza entre pruebas con un Client dedicado.
+- Reinicio de secuencias.
+- Rechazo de configuraciones inseguras.
+- Pool PostgreSQL con más de una conexión.
+- Pruebas de aislamiento entre casos.
+- Ejemplos de integración.
+Respeta estas condiciones:
+- La recreación debe verificar current_database() y utilizar postgres como base de mantenimiento.
+- La limpieza debe comprobar la base de destino antes de iniciar la transacción.
+- La limpieza debe utilizar una única conexión y no aceptar Pool.
+- No utilizar WITH (FORCE).
+- No utilizar IF EXISTS para ocultar errores inesperados.
+- No modificar las pruebas existentes de TK-00.3.
+- No tocar la base medsupply.
+Implementa las pruebas correspondientes y ejecuta las validaciones locales.
+No hagas commits ni push. Informa los archivos modificados, resultados y cualquier desviación de las decisiones aprobadas.
+```
+
+**Qué salió:** Se implementó el arnés de pruebas PostgreSQL, incluyendo la recreación de `medsupply_test`, la ejecución de migraciones y la limpieza entre pruebas.
+Se incorporaron pruebas para configuración, aislamiento, pool de conexiones y ejemplos de integración. La base `medsupply` permaneció protegida mediante las verificaciones de destino acordadas.
+La infraestructura quedó preparada para que las suites de integración se ejecutaran independientemente de las pruebas unitarias del backend.
+
+# Prompt 2.D.118: Implementar las pruebas HTTP concurrentes del backend
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Implementa la infraestructura de pruebas HTTP concurrentes de TK-00.5.
+Delega en backend-engineer, respetando los escenarios QA-00.5 asignados y las decisiones aprobadas.
+Requisitos:
+- Crear una utilidad reutilizable para ejecutar peticiones HTTP concurrentes.
+- Utilizar un servidor HTTP real, no limitarse a supertest(app).
+- Escuchar en un puerto efímero y en 127.0.0.1.
+- Comprobar que las peticiones concurrentes se ejecutan correctamente.
+- Mantener las pruebas independientes de la base de datos cuando no necesiten integración.
+- No incorporar casos de negocio que pertenezcan a otros tickets.
+Integra las pruebas con el runner existente del backend.
+Ejecuta npm test y las validaciones correspondientes.
+No modifiques funcionalidades de producción, no cambies dependencias y no realices commits ni push.
+```
+
+**Qué salió:** Se incorporó una utilidad para ejecutar peticiones HTTP concurrentes contra un servidor real y se añadieron pruebas de integración de esa utilidad.
+La suite de backend quedó separada entre pruebas que no requieren PostgreSQL (`npm test`) y pruebas de integración que utilizan la base real (`npm run test:db`).
+
+# Prompt 2.D.119: Implementar Jest para las pruebas unitarias del frontend
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Implementa la infraestructura de pruebas unitarias del frontend de TK-00.5.
+Delega en frontend-engineer.
+Utiliza las decisiones aprobadas:
+- Jest 30.5.2.
+- ts-jest 29.4.15.
+- @types/jest 30.0.0.
+- Ejecución ESM mediante --experimental-vm-modules.
+- Conservación de verbatimModuleSyntax.
+Implementa:
+- Configuración Jest.
+- Configuración TypeScript específica para las pruebas.
+- Script npm test.
+- Pruebas unitarias para la lógica de rutas y menú.
+- Cobertura automatizada de ESC-45 y ESC-49a.
+- Pruebas de la configuración del destino del proxy.
+Restricciones:
+- No renderizar componentes.
+- No introducir jsdom ni bibliotecas de pruebas de componentes.
+- No importar router.ts para probar funciones puras.
+- No refactorizar código de producción para facilitar las pruebas.
+- No cambiar versiones ni dependencias aprobadas.
+Ejecuta las pruebas y el typecheck correspondiente. No hagas commits ni push.
+```
+
+**Qué salió:** Se incorporó Jest en modo ESM al frontend y se añadieron pruebas unitarias para `routes.ts`, `menu.ts` y la configuración del destino del proxy.
+Las pruebas cubrieron ESC-45 y la parte automatizable de ESC-49, sin renderizar componentes ni introducir un entorno DOM. También se mantuvo la separación entre las pruebas y el código de producción.
+
+# Prompt 2.D.120: Configurar Playwright y los servidores E2E
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Implementa la infraestructura base de Playwright para TK-00.5.
+Delega en infrastructure-engineer.
+Configura:
+- @playwright/test 1.64.1.
+- Chromium como único navegador.
+- Playwright Test CLI/API.
+- Configuración de puertos independientes para backend y frontend.
+- webServer para levantar el backend compilado y Vite.
+- reuseExistingServer: false.
+- Configuración de typecheck para los archivos E2E.
+- Script npm run test:e2e.
+Respeta las decisiones:
+- Backend E2E en el puerto 3100.
+- Vite en el puerto 5174 con strictPort.
+- Backend arrancado desde dist, sin watcher.
+- Backend E2E utiliza medsupply_test.
+- El proxy del frontend debe permitir configurar el destino sin exponer esa variable en el bundle.
+- E2E no debe recrear ni migrar la base de datos.
+- No utilizar Playwright MCP.
+Integra el typecheck E2E sin alterar el build Docker ni el tsconfig raíz.
+No implementes todavía el escenario funcional ESC-40. Ejecuta una prueba técnica mínima de arranque y configuración.
+```
+
+**Qué salió:** Se configuró Playwright con Chromium, los puertos independientes y el arranque automatizado de backend y frontend.
+El backend se ejecutó desde su build, mientras que Vite utilizó el puerto 5174. Se integró el typecheck de E2E sin modificar la configuración raíz utilizada por el build de Docker.
+La infraestructura quedó lista para incorporar el escenario funcional de navegación.
+
+# Prompt 2.D.121: Implementar el escenario E2E de navegación y menú
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Implementa el escenario E2E ESC-40 de TK-00.5.
+Delega en frontend-engineer, utilizando la infraestructura Playwright preparada por infrastructure-engineer.
+El escenario debe verificar la navegación y el menú sin sesión:
+- Inicio.
+- Productos.
+- Pedidos.
+- Entrada Cerrar sesión.
+No presupongas que la entrada Cerrar sesión está habilitada o deshabilitada. Comprueba únicamente lo que establece el escenario aprobado.
+Respeta:
+- No implementar autenticación.
+- No implementar cierre de sesión real.
+- No ampliar el escenario a funcionalidades de TK-01.2.
+- No modificar componentes de producción salvo que sea imprescindible y esté justificado.
+- Mantener el test dentro de frontend/e2e/.
+Ejecuta el escenario y verifica primero su comportamiento esperado y después su resultado final.
+Si encuentras problemas de infraestructura, detente e informa a infrastructure-engineer para corregirlos antes de continuar.
+```
+
+**Qué salió:** Se incorporó el escenario E2E ESC-40 para verificar la navegación y la presencia de las entradas del menú.
+La prueba quedó integrada en Playwright y cubrió la navegación sin sesión. La autenticación y el cierre de sesión real permanecieron pendientes de TK-01.2.
+
+# Prompt 2.D.122: Completar la integración y documentación de la infraestructura E2E
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Completa la infraestructura de TK-00.5 después de integrar el escenario ESC-40.
+Delega en infrastructure-engineer.
+Verifica:
+- Ejecución conjunta de las configuraciones Jest y Playwright.
+- Scripts npm definidos para backend y frontend.
+- Integración del typecheck unitario y E2E.
+- Aislamiento de los puertos 3100 y 5174.
+- Secuencia documentada entre npm run test:db y npm run test:e2e.
+- Instalación local de Chromium.
+- Compatibilidad con el entorno de entrega.
+Actualiza README.md y docs/ARCHITECTURE.md para documentar la infraestructura real, sus comandos, precondiciones y limitaciones.
+No introduzcas CI, pruebas de componentes, nuevos servicios ni automatizaciones fuera del alcance.
+Ejecuta las validaciones necesarias y presenta los archivos modificados.
+No hagas commits ni push.
+```
+
+**Qué salió:** Se completó la integración de los scripts y las configuraciones. El README documentó la instalación de Chromium, la ejecución de las suites y las condiciones necesarias para E2E.
+La arquitectura reflejó la infraestructura implementada y sus limitaciones, incluyendo que el pool de conexiones no demostraba concurrencia de operaciones de negocio.
+La implementación quedó lista para la revisión independiente de QA y seguridad.
+
+# Prompt 2.D.123: Ejecutar la verificación independiente de QA
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```text
+Realiza la revisión independiente de TK-00.5 utilizando qa-bdd-analyst.
+Contrasta la implementación con los 47 escenarios QA-00.5-01 a QA-00.5-47 y las decisiones aprobadas.
+Ejecuta las suites y validaciones pertinentes:
+- Backend npm test.
+- Backend npm run test:db.
+- Frontend npm test.
+- Frontend npm run test:e2e.
+- Lint y typecheck de ambos proyectos.
+- Builds de backend y frontend.
+Comprueba también:
+- Aislamiento de medsupply_test.
+- Integridad de las migraciones.
+- Separación de los puertos de desarrollo y entrega.
+- Ejecución de E2E con el entorno de entrega activo.
+- Ausencia de cambios fuera del alcance.
+No modifiques la implementación durante esta revisión.
+Clasifica cada escenario como PASS, PARTIAL o FAIL. Para los fallos, entrega evidencia reproducible y diferencia defectos reales de limitaciones de herramientas.
+```
+
+**Qué salió:** La primera revisión independiente reportó 45 escenarios PASS y dos PARTIAL.
+El escenario 11 quedó parcialmente satisfecho porque el rechazo de `Pool` se realizaba en tiempo de ejecución, pero no mediante el sistema de tipos, limitación aceptada para no modificar la interfaz heredada de TK-00.3.
+El escenario 35 también quedó parcial: Playwright fallaba rápidamente cuando encontraba un servicio HTTP respondiendo en el puerto, pero podía bloquearse más allá del timeout si encontraba un listener que aceptaba conexiones sin responder HTTP.
+QA también identificó que debía alinear algunas descripciones de su informe con la guía original de escenarios.
+
+# Prompt 2.D.124: Ejecutar la auditoría de seguridad de TK-00.5
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Solicita a security-engineer una revisión independiente de la implementación de TK-00.5.
+Analiza especialmente:
+- Salvaguardas de recreación y limpieza de medsupply_test.
+- Riesgo de afectar la base medsupply.
+- Manejo de credenciales y DATABASE_URL.
+- Exposición de secretos en logs y mensajes de error.
+- Procesos hijos y variables de entorno.
+- Exposición de los servidores E2E.
+- Dependencias nuevas y vulnerabilidades conocidas.
+- Contenido de las imágenes de entrega.
+- Integridad de las pruebas existentes de TK-00.3.
+No modifiques archivos ni ejecutes operaciones destructivas.
+Clasifica los hallazgos por severidad y distingue:
+- Hallazgos bloqueantes.
+- Observaciones informativas.
+- Riesgos aceptables para el MVP.
+Presenta evidencia técnica y recomendaciones proporcionales al alcance del proyecto.
+```
+
+**Qué salió:** Security-engineer emitió un resultado APROBADO CON OBSERVACIONES, sin hallazgos bloqueantes.
+Se confirmó que la recreación utilizaba una base de destino constante, sin `WITH (FORCE)`, y que `medsupply` permanecía intacta.
+Se identificaron observaciones sobre los mensajes de error de migraciones, el tratamiento de contraseñas con caracteres especiales, la herencia de variables de entorno y la exposición del backend E2E en todas las interfaces durante su ejecución.
+También se aceptó como riesgo del MVP que el backend E2E compartiera temporalmente el `JWT_SECRET` del entorno local, dejando su reevaluación para TK-01.1.
+
+# Prompt 2.D.125: Corregir las observaciones de QA y seguridad
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Prepara una ronda acotada de correcciones para las observaciones de QA y seguridad de TK-00.5.
+Corrige exclusivamente:
+1. Documentar la limitación del escenario 35 en README.md.
+2. Ajustar el nombre del test para que describa la existencia de la entrada Cerrar sesión sin afirmar su estado.
+3. Corregir la prueba del proxy para comprobar el destino configurado sin exigir que el puerto 3000 esté libre.
+4. Revisar la redacción de errores de migración para evitar exponer credenciales.
+5. Preservar el error original de Prisma ante contraseñas con caracteres especiales o porcentajes mal codificados.
+No cambies versiones ni agregues dependencias.
+No modifiques Dockerfiles, Compose, .dockerignore, código de producción ni pruebas de TK-00.3.
+No ejecutes limpieza de volúmenes, prune ni operaciones destructivas.
+No toques PROMPTS.md ni CLAUDE.md.
+Después de corregir:
+- Ejecuta las suites afectadas.
+- Ejecuta lint, typecheck y build.
+- Solicita una nueva revisión de QA y seguridad.
+- Informa los cambios y resultados.
+No hagas commits ni push.
+```
+
+**Qué salió:** Se corrigieron las observaciones aprobadas:
+- Se documentó el comportamiento parcial del escenario 35.
+- Se ajustó el nombre del test relacionado con Cerrar sesión.
+- Se eliminó la dependencia innecesaria del puerto 3000 en la prueba del proxy.
+- Se mejoró la redacción de errores de migración para ocultar credenciales y preservar los errores originales de Prisma.
+Las pruebas posteriores reportaron 75/75 en backend unitario, 110/110 en integración, 15/15 en frontend y 2/2 en E2E. Lint, typecheck y builds también terminaron correctamente.
+
+# Prompt 2.D.126: Revalidar las correcciones mediante QA y seguridad
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Realiza una segunda revisión independiente de TK-00.5 después de las correcciones.
+QA:
+- Repite las pruebas afectadas.
+- Verifica los cinco casos de redacción de errores de conexión.
+- Comprueba los escenarios de proxy y navegación.
+- Introduce errores controlados en copias aisladas para comprobar que las pruebas detectan regresiones.
+- Verifica que las suites completas continúen pasando.
+Seguridad:
+- Comprueba que las credenciales codificadas y decodificadas no aparezcan en mensajes de error.
+- Verifica el tratamiento de contraseñas con porcentajes mal codificados.
+- Comprueba que los errores originales de Prisma y sus códigos de salida se conserven.
+- Verifica que no se hayan introducido fugas en logs o procesos.
+- Comprueba que no se hayan modificado las salvaguardas de PostgreSQL.
+No realices cambios adicionales durante la revisión.
+Entrega resultados independientes de QA y seguridad, hallazgos pendientes y una recomendación final sobre la aceptación del ticket.
+```
+
+**Qué salió:** QA comprobó que las correcciones detectaban los errores introducidos deliberadamente en copias aisladas. Las suites afectadas volvieron a pasar.
+Seguridad verificó 18 casos de redacción de errores, sin fugas detectadas. También comprobó que los errores reales de Prisma conservaran sus códigos y que las credenciales fueran redactadas.
+Ambas revisiones concluyeron APROBADO CON OBSERVACIONES, sin bloqueantes. Permanecieron algunas observaciones menores, documentadas como limitaciones aceptadas del MVP.
+
+# Prompt 2.D.127: Consolidar la evidencia técnica y las limitaciones aceptadas
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Consolida los resultados finales de implementación, QA y seguridad de TK-00.5.
+Verifica que las evidencias correspondan a la versión final de los archivos y que las decisiones aprobadas estén reflejadas en la documentación.
+Registra:
+- Resultados de las suites backend, frontend y E2E.
+- Resultados de lint, typecheck y build.
+- Escenarios PASS y PARTIAL.
+- Excepción de CI asignada a TK-00.7.
+- Limitación del escenario 35.
+- Riesgo de exposición del backend E2E.
+- Observaciones menores de seguridad.
+- Dependencias y exclusiones respetadas.
+actualiza el bloque documental autorizado de TK-00.5 sin alterar los resultados históricos de TK-00.3 ni la matriz de QA anterior.
+No cierres el ticket, no actualices su estado en el tracker y no realices commits ni push.
+Entrega el diff y un resumen de la evidencia consolidada.
+```
+
+**Qué salió:** Se consolidaron las decisiones y resultados de TK-00.5 en `backlog/00_habilitadores.md`.
+Quedaron documentadas la secuencia de implementación, las decisiones H1–H3, la excepción de CI, las limitaciones aceptadas y los resultados de las revisiones independientes.
+Se mantuvo intacta la matriz histórica de TK-00.6 y no se cerró el ticket durante esta etapa.
+
+# Prompt 2.D.128: Preparar la autorización de cierre de TK-00.5
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Prepara la evaluación final de TK-00.5 para solicitar la autorización de Gate 2.
+Contrasta:
+- Criterios de aceptación.
+- Definition of Done.
+- Resultados finales de QA.
+- Revisión de seguridad.
+- Decisiones técnicas aprobadas.
+- Exclusiones y limitaciones aceptadas.
+- Evidencias de implementación y documentación.
+Distingue claramente:
+- Criterios cumplidos.
+- Excepciones aprobadas.
+- Limitaciones aceptadas.
+- Trabajo que corresponde a otros tickets.
+No declares cumplida la ejecución de CI, ya que está asignada a TK-00.7.
+Presenta una recomendación de cierre con las evidencias disponibles. No cambies el estado del ticket ni realices commits o push.
+```
+
+**Qué salió:** Se preparó la evaluación final de TK-00.5. La implementación, las pruebas locales, la documentación y las revisiones de QA y seguridad respaldaban el cierre.
+Se mantuvo la excepción de CI para TK-00.7 y se conservaron como limitaciones aceptadas el escenario 35 y las observaciones menores de seguridad.
+El usuario aprobó Gate 2 y autorizó continuar con la preparación del cierre.
+
+# Prompt 2.D.129: Registrar las decisiones finales y el resultado de Gate 2
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Registra las decisiones finales de cierre de TK-00.5 en el bloque documental autorizado.
+Incluye:
+- Resultado de Gate 2.
+- Decisiones H1–H3.
+- Precisiones derivadas de D-11.
+- Limitaciones aceptadas.
+- Resultados finales de QA y seguridad.
+- Excepción de CI.
+- Secuencia de implementación y responsabilidades.
+Ubica el registro junto a las decisiones existentes del ticket, sin duplicar información.
+Modifica únicamente backlog/00_habilitadores.md.
+No actualices el tracker, no cambies el estado del ticket, no hagas commits ni push.
+```
+
+**Qué salió:** Se incorporaron 14 líneas al bloque de TK-00.5 en `backlog/00_habilitadores.md`, inmediatamente después de la sección de estado de las autorizaciones.
+El registro dejó documentadas la secuencia de implementación `4a → 5a → 4b → 5b`, las decisiones H1–H3, la excepción A6 y las observaciones de QA y seguridad.
+El tracker permaneció sin cambios y TK-00.5 continuó en `En análisis` hasta completar la publicación.
+
+# Prompt 2.D.130: Revisar el inventario final de archivos para el commit de implementación
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Prepara la revisión final del cambio de implementación de TK-00.5 antes de crear el commit.
+Comprueba:
+- Rama feature/entrega-2.
+- Sincronización con origin.
+- Inventario de archivos modificados y nuevos.
+- Correspondencia con el alcance aprobado.
+- Ausencia de secretos y artefactos temporales.
+- Integridad de los archivos de pruebas y configuraciones.
+- Que las evidencias de QA y seguridad correspondan a la versión final.
+No incluyas archivos ajenos al ticket.
+No abras, leas ni modifiques PROMPTS.md ni CLAUDE.md.
+No utilices git add global ni incorpores archivos mediante comodines.
+Presenta el inventario exacto y el mensaje de commit propuesto. No crees todavía el commit.
+```
+
+**Qué salió:** Se identificaron exactamente 33 archivos: 12 modificados y 21 nuevos. El inventario coincidió con los archivos revisados y autorizados.
+Se comprobó que no se incorporaran secretos, archivos temporales ni rutas ajenas. `PROMPTS.md` y `CLAUDE.md` quedaron excluidos.
+Se propuso el mensaje `TK-00.5: infraestructura de pruebas automatizadas`.
+
+# Prompt 2.D.131: Crear el commit de implementación de TK-00.5
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Crea el commit de implementación de TK-00.5 utilizando exclusivamente los 33 archivos del inventario autorizado.
+Condiciones:
+- Agrega únicamente las rutas explícitas del inventario.
+- No utilices git add . ni git add -A.
+- Verifica el índice antes de confirmar que contiene exactamente esos archivos.
+- Excluye PROMPTS.md, CLAUDE.md y cualquier archivo no autorizado.
+Utiliza el mensaje:
+TK-00.5: infraestructura de pruebas automatizadas
+Incluye Co-Authored-By únicamente conforme a la atribución de colaboración acordada.
+Después del commit informa:
+- Hash completo y abreviado.
+- Archivos incluidos.
+- Resultado de la operación.
+- Estado del árbol de trabajo.
+No hagas push ni actualices el tracker.
+```
+
+**Qué salió:**Se creó correctamente el commit `6528e291b9c10d6e46f6555de25ab530e4b9764a` (`6528e29`).
+Incluyó exactamente los 33 archivos autorizados, con 6.479 inserciones y 1.162 eliminaciones. El árbol de trabajo quedó limpio y la rama local quedó un commit por delante del remoto.
+
+# Prompt 2.D.132: Publicar la implementación de TK-00.5
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Publica el commit de implementación de TK-00.5 en origin/feature/entrega-2.
+Verifica que el commit que se publicará sea 6528e291b9c10d6e46f6555de25ab530e4b9764a.
+Después del push comprueba:
+- Resultado de la publicación.
+- Sincronización entre rama local y remota.
+- Commit actual.
+- Estado del árbol de trabajo.
+No crees otros commits ni modifiques archivos.
+No actualices todavía el tracker ni cierres el ticket.
+```
+
+**Qué salió:** El push terminó correctamente (`0ce6bc7..6528e29`). La rama local y `origin/feature/entrega-2` quedaron sincronizadas en `6528e29`, sin diferencias en ningún sentido.
+La implementación quedó publicada, mientras TK-00.5 permaneció temporalmente en `En análisis`, pendiente de registrar su cierre en el tracker.
+
+# Prompt 2.D.133: Actualizar el tracker con el cierre de TK-00.5
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+```
+Actualiza el registro de TK-00.5 en backlog/TRACKER.md para reflejar su cierre.
+Realiza los siguientes ajustes:
+- Cambia el estado de TK-00.5 a Hecho.
+- Registra el commit de implementación 6528e29.
+- Retira los seguimientos resueltos por TK-00.5.
+- Mantén los pendientes que corresponden a TK-01.2.
+- Registra la verificación de D20 y D21.
+- Actualiza I-2 con la observación del backend E2E.
+- Conserva la excepción de CI para TK-00.7.
+- Registra el cumplimiento parcial del escenario 35.
+- Registra la observación informativa O-4.
+No cierres seguimientos que continúen pendientes en otros tickets.
+Conserva las evidencias y limitaciones aceptadas. No modifiques la matriz histórica de QA.
+Al terminar, presenta el diff completo para revisión.
+No hagas todavía el commit de cierre ni el push.
+```
+
+**Qué salió:** Se actualizó `backlog/TRACKER.md` para reflejar TK-00.5 como `Hecho`, vinculado al commit `6528e29`.
+Se retiraron los seguimientos OBS-03, ESC-45 e I-4; ESC-40 y ESC-49 quedaron pendientes únicamente de TK-01.2. D20 y D21 se registraron como verificados.
+También se documentaron I-2, la limitación del escenario 35 y O-4. La excepción de CI se mantuvo para TK-00.7.
+
+# Prompt 2.D.134: Crear y publicar el commit de cierre de TK-00.5
+
+**Modelo:** Opus 1M xHigh  
+**Herramienta:** Claude Code
+
+``` Finaliza la publicación del cierre de TK-00.5.
+El tracker ya fue actualizado y revisado.
+Incluye en el commit exclusivamente:
+backlog/TRACKER.md
+Utiliza el mensaje:
+TK-00.5: cerrar ticket en el tracker (Hecho, commit 6528e29, aprobado 2026-11-20)
+Incluye la atribución Co-Authored-By correspondiente.
+Después:
+1. Comprueba que el commit contiene únicamente backlog/TRACKER.md.
+2. Verifica el hash generado.
+3. Publica el commit en origin/feature/entrega-2.
+4. Comprueba que la rama local y remota estén sincronizadas.
+5. Comprueba que el árbol de trabajo esté limpio.
+No modifiques otros tickets ni inicies el siguiente trabajo.
+```
+
+**Qué salió:** Se creó el commit de cierre `538bfee9f64b149b83be52d2bd4d73a31e245d7c` (`538bfee`), incluyendo exclusivamente `backlog/TRACKER.md`. El commit se publicó correctamente (`6528e29..538bfee`). La rama local y remota quedaron sincronizadas en `538bfee`, sin diferencias.
+TK-00.5 quedó cerrado y publicado en `feature/entrega-2`, con ambos commits disponibles en el remoto.
