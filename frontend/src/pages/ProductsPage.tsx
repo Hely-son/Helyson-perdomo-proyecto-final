@@ -13,6 +13,7 @@ import {
   type Product,
   type UpdateProductRequest,
 } from '../api/products';
+import { normalizePrice, PRICE_MESSAGE } from '../products/price';
 import { buildAdjustStockRequest, criticalProductIds, runProductAction } from '../products/inventory';
 import type { ProductsLoaderData } from '../routes/loaders';
 
@@ -75,7 +76,7 @@ export default function ProductsPage() {
     if (state.kind === 'create') {
       const body: CreateProductRequest = {
         name: values.name ?? '',
-        price: values.price ?? '',
+        price: normalizePrice(values.price ?? '') ?? (values.price ?? ''),
         currentStock: values.currentStock ?? 0,
         minStockAlert: values.minStockAlert ?? 0,
         ...(values.description ? { description: values.description } : {}),
@@ -87,7 +88,8 @@ export default function ProductsPage() {
       const body: UpdateProductRequest = {};
       if (values.name !== undefined && values.name !== product.name) body.name = values.name;
       if ((values.description ?? '') !== (product.description ?? '')) body.description = values.description || null;
-      if (values.price !== undefined && values.price !== product.price) body.price = values.price;
+      const price = values.price === undefined ? undefined : (normalizePrice(values.price) ?? values.price);
+      if (price !== undefined && price !== product.price) body.price = price;
       if (values.minStockAlert !== undefined && values.minStockAlert !== product.minStockAlert) {
         body.minStockAlert = values.minStockAlert;
       }
@@ -260,7 +262,17 @@ function ProductFormModal({ state, error, submitting, onCancel, onSubmit }: Prod
             <Form.Item name="description" label="Descripción">
               <Input.TextArea rows={2} />
             </Form.Item>
-            <Form.Item name="price" label="Precio" rules={[{ required: true, message: 'Indica el precio.' }]}>
+            <Form.Item
+              name="price"
+              label="Precio"
+              rules={[
+                { required: true, message: 'Indica el precio.' },
+                {
+                  validator: (_, value: string | undefined) =>
+                    !value || normalizePrice(value) !== null ? Promise.resolve() : Promise.reject(new Error(PRICE_MESSAGE)),
+                },
+              ]}
+            >
               <Input inputMode="decimal" placeholder="1250.00" />
             </Form.Item>
             {state.kind === 'create' && (
