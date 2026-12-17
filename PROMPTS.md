@@ -5601,3 +5601,76 @@ No modifiques otros tickets ni inicies el siguiente trabajo.
 
 **Qué salió:** Se creó el commit de cierre `538bfee9f64b149b83be52d2bd4d73a31e245d7c` (`538bfee`), incluyendo exclusivamente `backlog/TRACKER.md`. El commit se publicó correctamente (`6528e29..538bfee`). La rama local y remota quedaron sincronizadas en `538bfee`, sin diferencias.
 TK-00.5 quedó cerrado y publicado en `feature/entrega-2`, con ambos commits disponibles en el remoto.
+---
+
+# Cierre del registro — Síntesis de las tareas posteriores
+
+## Alcance de esta sección
+
+A partir del Prompt 2.D.134, el registro dejó de incorporar de forma individual todos los prompts utilizados durante el desarrollo. Sin embargo, el trabajo continuó siguiendo una dinámica de análisis, planificación, implementación y validación asistida por IA. Esta sección completa el registro de manera retrospectiva para dejar constancia de esa etapa y de sus resultados.
+
+Por tratarse de una reconstrucción posterior, no se presentan como citas literales los prompts que no fueron conservados. Se resume el enfoque que se aplicó, los grupos de tareas abordados y los resultados que pueden respaldarse con el historial del proyecto, sus tickets, pruebas y commits. Los detalles puntuales de cada ejecución deben consultarse en las especificaciones, el tracker, los informes de QA y el historial de Git.
+
+## Metodología de trabajo aplicada
+
+Aunque la redacción de los prompts se adaptó al tipo y tamaño de cada tarea, se mantuvo un patrón de trabajo común. No todos los tickets necesitaron exactamente las mismas etapas ni los mismos agentes; las actividades de QA, seguridad y validación se ajustaron al riesgo y al alcance del cambio.
+
+1. **Evaluación de elegibilidad del ticket.** Antes de iniciar una tarea se comprobaba que perteneciera al alcance del MVP y que estuviera habilitada para trabajarse. Se revisaban su estado en el tracker, dependencias, criterios de aceptación, especificaciones relacionadas, decisiones pendientes y posibles bloqueos. Los elementos de V2, los tickets dependientes aún no resueltos y los cambios sin autorización quedaban fuera de la implementación.
+2. **Análisis y delimitación del alcance.** Se solicitaba al agente revisar el contexto estrictamente necesario, identificar los componentes afectados, proponer un plan y señalar riesgos, supuestos y aspectos fuera de alcance. En esta etapa se evitaba modificar archivos o ejecutar acciones de implementación.
+3. **Interacción y decisiones del developer.** Las propuestas del agente se discutían con el developer. Las dudas funcionales y técnicas se resolvían mediante preguntas, alternativas y revisiones sucesivas. El developer aceptaba, rechazaba o ajustaba las propuestas y definía el alcance definitivo antes de autorizar el trabajo.
+4. **Validación previa cuando correspondía.** Para tareas con criterios verificables se utilizaba una revisión de QA previa a la implementación, con escenarios, casos de prueba y resultados esperados. Los hallazgos se revisaban con el developer y se corregían o aceptaban explícitamente antes de continuar.
+5. **Implementación autorizada.** Una vez aprobado el plan, se solicitaba la implementación con límites concretos: archivos y capas permitidos, comportamiento esperado, restricciones técnicas, pruebas requeridas y cambios expresamente excluidos. No se asumía que la aprobación del análisis autorizara automáticamente a modificar el proyecto.
+6. **Verificación independiente.** Después de implementar se comprobaban los criterios de aceptación y las pruebas pertinentes. Según el ticket, esto incluyó pruebas unitarias, integración con PostgreSQL, pruebas E2E con Playwright, lint, revisión de tipos, build y comprobaciones manuales. Cuando el cambio no afectaba una capa o un contrato, se reutilizaba evidencia reciente en lugar de repetir suites sin una razón técnica.
+7. **Revisión de seguridad y cierre.** Se determinaba si correspondía una revisión de seguridad según las superficies modificadas. Luego se revisaban los resultados, observaciones y limitaciones con el developer. El commit, el push y la actualización del tracker se realizaban únicamente cuando estaban autorizados y con archivos explícitamente delimitados.
+
+Este patrón permitió mantener una separación entre análisis, autorización, ejecución y validación. También evitó que una sugerencia del agente se convirtiera por sí sola en una decisión del proyecto.
+
+## Interacción entre el developer y los agentes de IA
+
+El desarrollo fue iterativo y colaborativo, no una generación autónoma de funcionalidades. La interacción se produjo durante todo el ciclo de trabajo: definición del problema, aclaración de requisitos, evaluación de tickets, revisión de propuestas, resolución de decisiones, autorización de implementación, análisis de resultados y aceptación de observaciones.
+
+El developer conservó en todo momento la responsabilidad de las decisiones del proyecto. En particular:
+
+- Definió y confirmó el alcance funcional del MVP y mantuvo fuera del ciclo las funcionalidades asignadas a V2.
+- Resolvió las ambigüedades de negocio y eligió entre las alternativas técnicas presentadas por los agentes.
+- Aprobó los planes antes de permitir cambios y estableció restricciones sobre archivos, capas, dependencias y comportamiento.
+- Decidió qué hallazgos de QA o seguridad debían corregirse y cuáles podían aceptarse como observaciones no bloqueantes, dejando constancia de sus limitaciones.
+- Autorizó expresamente las operaciones de publicación y cierre; los agentes no tenían autorización implícita para ampliar el alcance, crear commits o publicar cambios.
+
+Los agentes se utilizaron como apoyo especializado para análisis, diseño, implementación, pruebas, QA y revisión de seguridad. Sus recomendaciones y resultados fueron insumos para la decisión humana, no sustitutos de ella. La responsabilidad final sobre el producto, sus prioridades y las decisiones técnicas permaneció en el developer.
+
+## Tareas posteriores registradas de forma consolidada y resultados
+
+La siguiente relación resume los principales bloques de trabajo que continuaron después del último prompt individual registrado. Los tickets y sus resultados se agrupan por área para evitar reconstruir prompts literales que no se conservaron.
+
+| Área | Tickets y trabajos | Resultado obtenido |
+|---|---|---|
+| Base del proyecto e infraestructura | TK-00.1 a TK-00.8, según alcance y dependencias de cada ticket | Se completaron las tareas de base necesarias para estructurar, configurar y validar el proyecto. TK-00.7 incorporó el pipeline de CI con GitHub Actions y quedó publicado en el commit `a78fc66`. |
+| Acceso y fundamentos de aplicación | TK-01.1 a TK-01.4 y TK-02.4 | Se implementaron y verificaron las capacidades de acceso, autenticación y fundamentos asociados al flujo del operador, de acuerdo con las especificaciones y los criterios del MVP. |
+| Inventario | TK-03.2, TK-03.3 y TK-03.4 | Se incorporó el ajuste de existencias con control de concurrencia, la interfaz de inventario y sus pruebas E2E. |
+| Alertas de stock | TK-04.1, TK-04.3 y TK-04.5 | Se implementaron los endpoints y la interfaz de alertas, junto con sus pruebas de aceptación automatizadas. |
+| Simulador conversacional y pedidos desde el chat | TK-05.1 a TK-05.7 | Se construyó el flujo determinista basado en FSM, identificación de clientes, catálogo, carrito, confirmación de pedidos con validación de stock, resumen, consulta de pedidos y pruebas de concurrencia y compra. Se incorporaron además ajustes de usabilidad del simulador. |
+| Seguimiento y operación de pedidos | TK-06.1 a TK-06.5 | Se implementaron las transiciones de estado, endpoints de operador, consulta de pedidos desde el chat, pantalla de gestión y pruebas E2E de seguimiento y cancelación con restitución de stock. |
+| Experiencia de demostración y entrega | Ajustes del simulador, Makefile y README | Se mejoró la demostración del chat mediante clientes de prueba visibles y la acción para cambiar de número. Se simplificó la ejecución para el evaluador con Makefile y documentación de configuración, arranque, estado, logs y pruebas. Estos cambios quedaron publicados, entre otros, en `9c77b0b` y `2269b57`. |
+
+## Resultados globales de esta etapa
+
+- Se completaron los principales flujos funcionales del MVP: acceso del operador, inventario, alertas, simulador conversacional, creación y seguimiento de pedidos y gestión de pedidos desde el dashboard.
+- Se incorporaron pruebas unitarias, pruebas de integración con PostgreSQL y pruebas E2E con Playwright para cubrir los comportamientos relevantes y los escenarios de aceptación definidos.
+- Se configuró un pipeline de integración continua y se validó su ejecución durante el desarrollo. La evidencia de CI debe asociarse al commit y ejecución concretos; no se afirma en este registro que cada commit posterior haya tenido una ejecución verde verificada.
+- Se mejoró la reproducibilidad de la entrega mediante Docker Compose, Makefile y documentación de instalación y ejecución para que el evaluador pueda levantar el MVP en su entorno.
+- Se mantuvo el carácter de MVP académico: no se incorporaron como parte de esta etapa una integración real con WhatsApp, pagos, facturación, logística ni otras funcionalidades explícitamente excluidas o asignadas a V2.
+
+Como referencia del estado publicado al cierre de esta etapa, el commit `2269b57` contiene el ajuste de demostración del simulador (cambio de número y selección de clientes demo) y quedó publicado en `origin/feature/entrega-2`. Las pruebas y comprobaciones descritas para ese cambio se realizaron antes de su publicación y fueron complementadas con la validación manual del developer.
+
+## Pendientes y límites que se conservaron
+
+El cierre de este registro no convierte en terminadas las actividades que permanecieron fuera del alcance o pendientes de autorización. En particular, TK-06.6 se mantuvo como trabajo de V2 y no se inició como parte del MVP. La validación final D18 relacionada con C2/RNF-05 permaneció separada y pendiente de autorización. Asimismo, la ejecución de CI correspondiente a commits posteriores al último resultado comprobado no debe darse por aprobada sin consultar GitHub Actions para ese commit específico.
+
+## Conclusión
+
+El uso de IA permitió acelerar el análisis, la elaboración de propuestas, la implementación y la validación de los distintos componentes de MedSupply AI. Sin embargo, el proceso se mantuvo bajo supervisión humana: el developer evaluó la elegibilidad de las tareas, definió prioridades, resolvió las decisiones funcionales y técnicas, autorizó cada etapa y aceptó los resultados. La IA actuó como herramienta de apoyo dentro de un proceso iterativo de ingeniería de software, con especificaciones, criterios de aceptación, pruebas y revisión humana.
+
+Esta síntesis complementa los prompts individuales registrados anteriormente y deja explícita la metodología aplicada en las tareas que no quedaron documentadas una por una. No reemplaza el historial técnico del repositorio ni pretende atribuir a cada tarea un prompt literal que no se conservó.
+
+También indicar que todos los agentes tenian su propio modelo y esfuerzo, por lo que estas tareas tomaban en cuenta esto para el tema de uso eficiente de claude

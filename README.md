@@ -264,3 +264,9 @@ node_modules/.bin/prisma migrate resolve --applied <migración>
 `prisma migrate status` se ejecutó y confirmó que la migración está aplicada. `prisma migrate resolve` no se ha ejecutado: sus instrucciones siguen condicionadas a inspeccionar antes el estado real de la base.
 
 Detalle de los entornos en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+### Guias y videos
+- [Introduccion al sistema ](https://drive.google.com/file/d/1FoBj-ay57DXTGf1pn77hAES_9MPi5p3u/view?usp=sharing)
+- [Arquitectura del sistema](https://drive.google.com/file/d/1h_DVO9KmlNhlcar8N9l2UvA-EYQP4yrU/view?usp=sharing)
+- [Simulador de whatsapp](https://drive.google.com/file/d/1UQklyov9qQpyDpbf9C9zFEhHp_DWV9J_/view?usp=sharing)
+- [Dashboard operador](https://drive.google.com/file/d/1frMKvDlz97yNCR5P9nYbCRrQqBGp7KhS/view?usp=sharing)
