@@ -1,0 +1,11 @@
+# Lista blanca: se excluye todo y solo entra lo necesario para compilar (TK-00.6).
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!tsconfig.build.json
+!src
+!prisma
+!prisma.config.ts
+# El cliente de Prisma lo genera la imagen; nunca se copia del host.
+src/generated
